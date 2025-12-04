@@ -1,31 +1,38 @@
 package ait.socket.client;
 
+import ait.socket.task.ClientReceiver;
+
 import java.io.*;
 import java.net.Socket;
 import java.util.Scanner;
 
 public class ClientSocketAppl {
     public static void main(String[] args) {
-        String serverIP = "127.0.0.1"; // = localhost
+        String serverIp = "127.0.0.1"; // localhost
         int serverPort = 9000;
-        try (Socket socket = new Socket(serverIP, serverPort)) { // create socket and connect to server 'to handshake'
-            InputStream inputStream = socket.getInputStream(); // получаем входящий поток данных от сервера
-            OutputStream outputStream = socket.getOutputStream(); // для получения исходящего потока данных к серверу
-            PrintWriter socketWriter = new PrintWriter(outputStream); // обертка для удобной отправки текстовых данных
-            BufferedReader socketReader = new BufferedReader(new InputStreamReader(inputStream)); // обертка для удобного чтения текстовых данных
-            Scanner consoleScanner = new Scanner(System.in); // для чтения данных с консоли
-            System.out.print("Enter your message, or 'exit' to quit: ");
-            String message = consoleScanner.nextLine();
-            while (!"exit".equalsIgnoreCase(message)) {
-                socketWriter.println(message); // отправляем сообщение на сервер
-                socketWriter.flush(); // заставляем поток выдать данные немедленно
-                String response = socketReader.readLine(); // читаем ответ от сервера (ожидаем пока сервер пришлет ответ)
-                System.out.println("Server response: " + response); // выводим ответ сервера на консоль
-                System.out.print("Enter your message, or 'exit' to quit: ");
-                message = consoleScanner.nextLine();
+        try (Socket socket = new Socket(serverIp, serverPort);) {
+            PrintWriter socketWriter = new PrintWriter(socket.getOutputStream(), true);
+            Scanner consoleScanner = new Scanner(System.in);
+
+            ClientReceiver clientReceiver = new ClientReceiver(socket);
+            Thread receiverThread = new Thread(clientReceiver);
+            receiverThread.setDaemon(true);
+            receiverThread.start();
+
+            System.out.print("Enter your name: ");
+            String name = consoleScanner.nextLine();
+            socketWriter.println(name);
+
+            System.out.println("Enter your message, or 'exit' to quit: ");
+            while (consoleScanner.hasNextLine()) {
+                String message = consoleScanner.nextLine();
+                socketWriter.println(message);
+                if ("exit".equalsIgnoreCase(message)) {
+                    break;
+                }
             }
         } catch (IOException e) {
-            throw new RuntimeException(e);
+            e.printStackTrace();
         }
     }
 }
